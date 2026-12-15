@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import { AuthedImage } from "@/components/AuthedImage";
+import { PriceTag } from "@/components/PriceTag";
 import { Badge } from "@/components/ui/Card";
-import { pkr } from "@/lib/format";
 import { type Locale, t } from "@/lib/i18n";
 import type { CatalogItem } from "@/lib/market";
 
@@ -32,9 +32,6 @@ export function LotCard({
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Badge>{t(locale, `grade.short.${lot.condition_grade}`)}</Badge>
-        <span className="text-sm font-semibold text-ok">
-          {t(locale, "catalog.percentOff", { percent: Math.round(lot.discount_percent) })}
-        </span>
       </div>
       <h2 className="mt-2 text-base font-semibold">
         <Link
@@ -46,10 +43,9 @@ export function LotCard({
         </Link>
       </h2>
       <p className="mt-1 text-sm text-ink-soft">{item.brand_name}</p>
-      <p className="mt-auto pt-2 text-sm">
-        <span className="font-semibold">{pkr(lot.price_per_piece_pkr)}</span>{" "}
-        {t(locale, "catalog.perPiece")}
-      </p>
+      <div className="mt-auto pt-2">
+        <PriceTag lot={lot} locale={locale} />
+      </div>
       <p className="text-xs text-ink-faint">
         {t(locale, "catalog.availableIn", { count: lot.available_pieces, city: lot.stock_city })}
       </p>

@@ -70,7 +70,7 @@ class BuyerProfile:
 
 
 def _price(lot: Lot) -> float:
-    return lot.lot_price_pkr / lot.total_pieces if lot.total_pieces else 0.0
+    return float(lot.effective_price_per_piece_pkr)
 
 
 def buyer_profile(db: Session, user_id: str) -> BuyerProfile:

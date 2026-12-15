@@ -223,18 +223,30 @@ def test_random_markdown_answers_never_pass_the_floor_or_the_band(
     retail_total = lot.retail_price_per_piece_pkr * lot.total_pieces
 
     for case in range(300):
+        if lot.discount_percent >= 94:
+            # As deep as any band allows. End the offer and start again from
+            # the selling price, so every case still has a ceiling to draw.
+            lot.discounted_price_per_piece_pkr = None
+            db.flush()
         policy.markdown_step_percent = Decimal(str(round(rng.uniform(0.5, 10), 2)))
         policy.markdown_floor_percent = Decimal(rng.randint(int(lot.discount_percent) + 1, 95))
         policy.max_discount_percent = Decimal(rng.randint(int(lot.discount_percent) + 1, 95))
         ceiling = min(float(policy.markdown_floor_percent), float(policy.max_discount_percent))
         step = float(policy.markdown_step_percent)
-        before_price = lot.lot_price_pkr
+        before_price = lot.effective_price_per_piece_pkr
         before_discount = lot.discount_percent
+        selling = lot.selling_price_per_piece_pkr
 
         markdown_service.mark_down(db, lot=lot, policy=policy, now=now + timedelta(days=case))
 
-        assert lot.lot_price_pkr <= before_price, "a markdown never raises a price"
-        assert lot.discount_percent <= ceiling + 1e-9 or lot.lot_price_pkr == before_price
+        assert lot.effective_price_per_piece_pkr <= before_price, "a markdown never raises a price"
+        assert lot.selling_price_per_piece_pkr == selling, "only the offer moves (ADR 0008)"
+        offer = lot.discounted_price_per_piece_pkr
+        assert offer is None or offer < selling
+        assert (
+            lot.discount_percent <= ceiling + 1e-9
+            or lot.effective_price_per_piece_pkr == before_price
+        )
         # One step at most, allowing for rounding to whole rupees per piece.
         per_piece_slack = 100 * lot.total_pieces / retail_total
         assert lot.discount_percent - before_discount <= step + per_piece_slack + 1e-9

@@ -102,9 +102,11 @@ class TestPricingAndStock:
     def test_part_orders_add_up_to_the_listed_price(
         self, db: Session, buyer: User, seller, category
     ) -> None:  # type: ignore[no-untyped-def]
+        """Prices are per piece (ADR 0008), so the orders on a lot always add up
+        to the lot total with no rounding handed to the last buyer."""
         brand, owner = seller
         open_for_part_orders(db, brand)
-        lot = live_lot(db, brand, owner, category.id, offset=5, lot_price_pkr=30_001)
+        lot = live_lot(db, brand, owner, category.id, offset=5, selling_price_per_piece_pkr=301)
 
         first = part_order(db, buyer, lot, [("S", "blue", 25)])
         assert first.unit_price_pkr == 301
@@ -112,8 +114,8 @@ class TestPricingAndStock:
 
         rest = whole_order(db, buyer, lot)
         assert rest.pieces == 75
-        assert first.subtotal_pkr + rest.subtotal_pkr == 30_001
-        assert rest.subtotal_pkr == rest.pieces * rest.unit_price_pkr + rest.rounding_adjustment_pkr
+        assert first.subtotal_pkr + rest.subtotal_pkr == lot.lot_price_pkr == 30_100
+        assert rest.rounding_adjustment_pkr == 0
 
     def test_a_size_cannot_be_oversold(self, db: Session, buyer: User, seller, category) -> None:  # type: ignore[no-untyped-def]
         brand, owner = seller

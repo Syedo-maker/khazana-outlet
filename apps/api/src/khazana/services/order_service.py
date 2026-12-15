@@ -22,7 +22,6 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from math import ceil
 from types import ModuleType
 from typing import Any
 
@@ -164,15 +163,6 @@ def available_lines(db: Session, lot: Lot) -> list[LineChoice]:
     return [line for line in remaining if line.pieces > 0]
 
 
-def _money_already_committed(db: Session, lot_id: str) -> int:
-    rows = db.scalars(
-        select(Order.subtotal_pkr).where(
-            Order.lot_id == lot_id, Order.status.not_in(RELEASES_STOCK)
-        )
-    ).all()
-    return sum(rows)
-
-
 def _chosen_lines(
     db: Session, lot: Lot, purchase: Purchase, policy: BrandPolicy, *, pooled: bool = False
 ) -> list[LineChoice]:
@@ -236,15 +226,19 @@ def price_purchase(
     if pieces < lot.min_order_pieces and not takes_the_rest and not pooled:
         raise ValidationFailed(f"The minimum order for this lot is {lot.min_order_pieces} pieces.")
 
-    unit_price = ceil(lot.lot_price_pkr / lot.total_pieces)
+    # The effective price: the offer while it runs, otherwise the selling
+    # price (ADR 0008). Every order is pieces times one whole rupee price, so
+    # there is no rounding to hand to whoever buys the last pieces.
+    unit_price = (
+        agreed_unit_price if agreed_unit_price is not None else lot.effective_price_per_piece_pkr
+    )
     subtotal = pieces * unit_price
-    if agreed_unit_price is not None:
-        unit_price = agreed_unit_price
-        subtotal = pieces * unit_price
-    elif takes_the_rest:
-        # The orders on one lot always add up to its listed price.
-        subtotal = max(pieces, lot.lot_price_pkr - _money_already_committed(db, lot.id))
-    elif subtotal < policy.min_lot_value_pkr and not pooled:
+    if (
+        agreed_unit_price is None
+        and not takes_the_rest
+        and not pooled
+        and subtotal < policy.min_lot_value_pkr
+    ):
         raise ValidationFailed(
             f"The minimum order value for this brand is {policy.min_lot_value_pkr:,} PKR."
         )

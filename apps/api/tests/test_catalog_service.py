@@ -163,12 +163,12 @@ class TestCommercialGuards:
         self, db: Session, brand_owner, category: Category
     ) -> None:
         brand, owner = brand_owner
-        with pytest.raises(ValidationFailed, match="above the retail value"):
+        with pytest.raises(ValidationFailed, match="above the original price"):
             catalog_service.create_lot(
                 db,
                 brand_id=brand.id,
                 actor=owner,
-                data={**BASE_LOT, "category_id": category.id, "lot_price_pkr": 200_000},
+                data={**BASE_LOT, "category_id": category.id, "selling_price_per_piece_pkr": 2_000},
             )
 
     def test_a_discount_below_the_brand_floor_is_refused_with_the_right_number(
@@ -185,13 +185,13 @@ class TestCommercialGuards:
                 db,
                 brand_id=brand.id,
                 actor=owner,
-                data={**BASE_LOT, "category_id": category.id, "lot_price_pkr": 80_000},
+                data={**BASE_LOT, "category_id": category.id, "selling_price_per_piece_pkr": 800},
             )
         message = str(caught.value)
         assert "20 percent" in message
         assert "50 percent" in message
-        # retail total 100,000 at a 50 percent floor means 50,000.
-        assert "50,000" in message
+        # An original price of 1,000 at a 50 percent floor means 500 a piece.
+        assert "500 PKR a piece" in message
 
     def test_a_discount_above_the_brand_ceiling_is_refused(
         self, db: Session, brand_owner, category: Category
@@ -214,7 +214,7 @@ class TestCommercialGuards:
                     **BASE_LOT,
                     "category_id": category.id,
                     "retail_price_per_piece_pkr": 10_000,
-                    "lot_price_pkr": 50_000,
+                    "selling_price_per_piece_pkr": 500,
                 },
             )
 

@@ -200,7 +200,7 @@ def build(
 
         slots_left = max(1, brand_slots - len(used_brands))
         share = max(1, (target_pieces - proposal.pieces) // slots_left)
-        unit = -(-lot.lot_price_pkr // lot.total_pieces)
+        unit = lot.effective_price_per_piece_pkr
         floor_pieces = lot.min_order_pieces
         if policy and policy.min_lot_value_pkr:
             floor_pieces = max(floor_pieces, -(-policy.min_lot_value_pkr // unit))

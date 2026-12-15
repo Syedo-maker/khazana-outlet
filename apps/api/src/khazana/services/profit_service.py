@@ -94,7 +94,7 @@ def estimate(
     if selling_price_pkr is not None and selling_price_pkr < 1:
         raise ValidationFailed("A selling price must be at least 1 rupee.")
 
-    unit_price = lot.lot_price_pkr / lot.total_pieces
+    unit_price = lot.effective_price_per_piece_pkr
     goods = round(unit_price * count)
     assumptions = [f"Lot price of Rs {round(unit_price):,} per piece for {count} pieces"]
 

@@ -21,7 +21,13 @@ whether bargaining and automatic markdowns are allowed at all.
 ## Listing a lot
 
 1. **Lots**, then create a lot: title, category, season, condition grade,
-   retail price per piece and the lot price.
+   pieces, and three prices per piece:
+   - **Original price**, the real retail price, shown struck through.
+   - **Selling price**, your normal price on Khazana Outlet. It must be at or
+     below the original and inside your discount band. The lot total is worked
+     out from it.
+   - **Discounted price**, optional, for an offer below the selling price, with
+     an optional end date. The page shows the discount percentage as you type.
 2. **Photographs.** Upload front, back, label and detail shots. The platform
    suggests a title, description and grade from them, as a draft you edit,
    never as the listing itself.
@@ -33,8 +39,8 @@ whether bargaining and automatic markdowns are allowed at all.
 4. **Manifest.** Enter sizes, colours and piece counts, or **Read from a
    spreadsheet**: upload your stock file and the platform reads it into rows
    for you to check. Nothing is saved until you confirm it.
-5. **Price.** The pricing suggestion proposes a lot price inside your discount
-   band, with its reasons and comparable lots. You decide the price.
+5. **Price.** The pricing suggestion proposes a discount band inside your own,
+   with its reasons and comparable lots. You decide the selling price.
 6. Submit. The listing goes into **Approvals**, where you, and where your
    policy requires it the Khazana team, approve it. A risk score helps the
    reviewer; it never approves or rejects anything itself.
@@ -83,6 +89,14 @@ When the day's AI budget has been used, the drafts, suggestions and logo
 checks pause until tomorrow and each page says so. Everything still works by
 hand: you write the listing, type the manifest or import the spreadsheet,
 price inside your own band, and mark logos yourself.
+
+## Offers
+
+On a lot's page, **Offer** sets a discounted price below your selling price,
+with an optional end. An offer never costs a live lot its approval, and you can
+end it at any time. Changing the original or the selling price does need
+approval again. Buyers see the original struck through, the offer price, the
+discount, and when the offer ends.
 
 ## Agents that work inside your limits
 

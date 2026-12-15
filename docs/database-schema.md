@@ -39,7 +39,7 @@ index, are created in migration 0001 and verified by the migration job in CI.
 | `lot_excluded_cities` | 6 | yes | Per lot region lock, overriding the brand default. |
 | `lot_forecasts` | 10 | yes | How long a live lot will take to sell, and whether it is stuck. |
 | `lot_photos` | 18 | yes | Photographs, and the input to the AI listing feature. |
-| `lots` | 30 | yes | A quantity of one product sold as a single unit. |
+| `lots` | 33 | yes | A quantity of one product sold as a single unit. |
 | `manifest_lines` | 8 | yes | Size and colour breakdown. Must sum to total pieces. |
 | `negotiation_messages` | 10 | yes | Each round, with what the model proposed and whether it was clamped. |
 | `negotiations` | 16 | yes | One buyer bargaining over one lot, with the floor kept server side. |
@@ -478,6 +478,9 @@ erDiagram
         int total_pieces "required"
         int reserved_pieces "required"
         int retail_price_per_piece_pkr "required"
+        int selling_price_per_piece_pkr "required"
+        int discounted_price_per_piece_pkr
+        datetime offer_ends_at
         int lot_price_pkr "required"
         int min_order_pieces "required"
         string stock_city "required"

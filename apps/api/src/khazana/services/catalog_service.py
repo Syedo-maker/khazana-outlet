@@ -56,6 +56,8 @@ from ..models import (
     ManifestLine,
     User,
 )
+from ..models.base import as_utc, utcnow
+from ..models.catalog import percent_off
 from ..models.enums import ConditionGrade, LotStatus, PhotoKind
 from ..storage import (
     ALLOWED_IMAGE_TYPES,
@@ -129,12 +131,16 @@ MATERIAL_FIELDS = frozenset(
         "condition_grade",
         "total_pieces",
         "retail_price_per_piece_pkr",
+        "selling_price_per_piece_pkr",
         "lot_price_pkr",
         "min_order_pieces",
         "stock_city",
         "expiry_date",
     }
 )
+# An offer is the brand lowering its price for a while, which cannot mislead a
+# buyer, so `discounted_price_per_piece_pkr` and `offer_ends_at` are absent
+# from MATERIAL_FIELDS on purpose: a live lot stays live when they change.
 
 LOT_AUDIT_FIELDS = (
     "lot_code",
@@ -143,6 +149,9 @@ LOT_AUDIT_FIELDS = (
     "condition_grade",
     "total_pieces",
     "retail_price_per_piece_pkr",
+    "selling_price_per_piece_pkr",
+    "discounted_price_per_piece_pkr",
+    "offer_ends_at",
     "lot_price_pkr",
     "min_order_pieces",
     "stock_city",
@@ -164,6 +173,11 @@ EDITABLE_FIELDS = frozenset(
         "condition_grade",
         "total_pieces",
         "retail_price_per_piece_pkr",
+        "selling_price_per_piece_pkr",
+        "discounted_price_per_piece_pkr",
+        "offer_ends_at",
+        # Deprecated input, kept for older clients: a lot total that divides
+        # exactly by the pieces, turned into the selling price per piece.
         "lot_price_pkr",
         "min_order_pieces",
         "stock_city",
@@ -312,6 +326,7 @@ def create_lot(
         raise ValidationFailed(f"These fields cannot be set here: {sorted(rejected)}.")
 
     category = _require_category(db, str(data.get("category_id", "")))
+    data = _prices_per_piece(data, total=int(data.get("total_pieces", 0) or 0))
     _validate_commercials(db, brand_id=brand_id, data=data)
     _validate_expiry(category, data.get("expiry_date"))
 
@@ -362,14 +377,39 @@ def update_lot(
     else:
         category = _require_category(db, lot.category_id)
 
+    changes = _prices_per_piece(
+        changes, total=int(changes.get("total_pieces", lot.total_pieces) or 0)
+    )
+    if (
+        "discounted_price_per_piece_pkr" in changes
+        and changes["discounted_price_per_piece_pkr"] is None
+    ):
+        # Ending an offer ends its end date too.
+        changes = {**changes, "offer_ends_at": None}
+    if (
+        lot.discounted_price_per_piece_pkr is not None
+        and not lot.offer_active
+        and "discounted_price_per_piece_pkr" not in changes
+    ):
+        # An offer past its end date no longer exists for buyers, so it must
+        # not block the brand's next edit. It is cleared with this change, and
+        # the audit record shows it going.
+        changes = {"discounted_price_per_piece_pkr": None, "offer_ends_at": None, **changes}
     merged = {
         "total_pieces": lot.total_pieces,
         "retail_price_per_piece_pkr": lot.retail_price_per_piece_pkr,
-        "lot_price_pkr": lot.lot_price_pkr,
+        "selling_price_per_piece_pkr": lot.selling_price_per_piece_pkr,
+        "discounted_price_per_piece_pkr": lot.discounted_price_per_piece_pkr,
+        "offer_ends_at": lot.offer_ends_at,
         "min_order_pieces": lot.min_order_pieces,
         **changes,
     }
-    _validate_commercials(db, brand_id=lot.brand_id, data=merged)
+    _validate_commercials(
+        db,
+        brand_id=lot.brand_id,
+        data=merged,
+        offer_changed="offer_ends_at" in changes,
+    )
     _validate_expiry(category, merged.get("expiry_date", lot.expiry_date))
 
     before = audit_service.snapshot(lot, LOT_AUDIT_FIELDS)
@@ -991,8 +1031,31 @@ def _validate_expiry(category: Category, expiry: object) -> None:
         )
 
 
-def _validate_commercials(db: Session, *, brand_id: str, data: dict[str, Any]) -> None:
-    """Check the money and the piece counts against the brand's own policy.
+def _prices_per_piece(data: dict[str, Any], *, total: int) -> dict[str, Any]:
+    """Turn the deprecated lot total input into the selling price per piece.
+
+    Only when it divides exactly by the pieces, so nothing is rounded without
+    the brand seeing it.
+    """
+    if "lot_price_pkr" not in data:
+        return data
+    cleaned = dict(data)
+    lot_price = int(cleaned.pop("lot_price_pkr") or 0)
+    if "selling_price_per_piece_pkr" in cleaned:
+        raise ValidationFailed("Give the selling price per piece only, not a lot price as well.")
+    if total <= 0 or lot_price % total:
+        raise ValidationFailed(
+            "Enter the selling price per piece. A lot price is accepted only when it "
+            "divides exactly by the number of pieces."
+        )
+    cleaned["selling_price_per_piece_pkr"] = lot_price // total
+    return cleaned
+
+
+def _validate_commercials(
+    db: Session, *, brand_id: str, data: dict[str, Any], offer_changed: bool = True
+) -> None:
+    """Check the three prices and the piece counts against the brand's own policy.
 
     The database has CHECK constraints for all of this. They stay, because a
     background job or a direct SQL fix does not come through here. The point of
@@ -1000,49 +1063,69 @@ def _validate_commercials(db: Session, *, brand_id: str, data: dict[str, Any]) -
     its own discount floor should be told which number to change.
     """
     total = int(data.get("total_pieces", 0) or 0)
-    retail = int(data.get("retail_price_per_piece_pkr", 0) or 0)
-    price = int(data.get("lot_price_pkr", 0) or 0)
+    original = int(data.get("retail_price_per_piece_pkr", 0) or 0)
+    selling = int(data.get("selling_price_per_piece_pkr", 0) or 0)
+    raw_offer = data.get("discounted_price_per_piece_pkr")
+    offer = int(raw_offer) if raw_offer is not None else None
+    ends = data.get("offer_ends_at")
     min_order = int(data.get("min_order_pieces", 0) or 0)
 
     if total <= 0:
         raise ValidationFailed("A lot needs at least 1 piece.")
-    if retail <= 0:
-        raise ValidationFailed("The retail price per piece has to be more than 0.")
-    if price <= 0:
-        raise ValidationFailed("The lot price has to be more than 0.")
+    if original <= 0:
+        raise ValidationFailed("The original price per piece has to be more than 0.")
+    if selling <= 0:
+        raise ValidationFailed("The selling price per piece has to be more than 0.")
     if min_order <= 0 or min_order > total:
         raise ValidationFailed(f"The minimum order has to be between 1 and {total} pieces.")
-
-    retail_total = retail * total
-    if price > retail_total:
+    if selling > original:
         raise ValidationFailed(
-            f"The lot price of {price:,} PKR is above the retail value of "
-            f"{retail_total:,} PKR. Surplus stock sells below retail."
+            f"The selling price of {selling:,} PKR a piece is above the original price of "
+            f"{original:,} PKR. Surplus stock sells at or below the original price."
         )
+    if offer is not None:
+        if offer <= 0:
+            raise ValidationFailed("The discounted price has to be more than 0.")
+        if offer >= selling:
+            raise ValidationFailed(
+                f"The discounted price has to be below the selling price of {selling:,} PKR."
+            )
+    if ends is not None:
+        if offer is None:
+            raise ValidationFailed("An end date needs a discounted price to end.")
+        if offer_changed and as_utc(ends) <= utcnow():
+            raise ValidationFailed("Choose an end date for the offer in the future.")
 
-    discount = round((1 - price / retail_total) * 100, 2)
     policy = db.scalars(select(BrandPolicy).where(BrandPolicy.brand_id == brand_id)).first()
     if policy is None:
         return
 
-    if price < policy.min_lot_value_pkr:
+    lot_value = selling * total
+    if lot_value < policy.min_lot_value_pkr:
         raise ValidationFailed(
             f"Your minimum lot value is {policy.min_lot_value_pkr:,} PKR and this lot "
-            f"is {price:,} PKR."
+            f"is {lot_value:,} PKR at the selling price."
         )
     low = float(policy.min_discount_percent)
     high = float(policy.max_discount_percent)
+    discount = percent_off(original, selling)
     if discount < low:
         raise ValidationFailed(
             f"That is a {discount:.0f} percent discount. Your floor is {low:.0f} percent, "
-            f"so the lot price needs to be at most "
-            f"{int(retail_total * (1 - low / 100)):,} PKR."
+            f"so the selling price needs to be at most "
+            f"{int(original * (1 - low / 100)):,} PKR a piece."
         )
     if discount > high:
         raise ValidationFailed(
             f"That is a {discount:.0f} percent discount, above your ceiling of "
             f"{high:.0f} percent. This guard exists so a pricing mistake cannot "
             f"undercut your own retail channel."
+        )
+    if offer is not None and percent_off(original, offer) > high:
+        raise ValidationFailed(
+            f"The offer is {percent_off(original, offer):.0f} percent off, past your "
+            f"deepest discount of {high:.0f} percent, which is "
+            f"{-(-original * (100 - int(high)) // 100):,} PKR a piece."
         )
 
 

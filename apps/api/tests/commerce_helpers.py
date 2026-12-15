@@ -25,7 +25,7 @@ BASE_LOT_JSON = {
     "condition_grade": "A",
     "total_pieces": 100,
     "retail_price_per_piece_pkr": 1000,
-    "lot_price_pkr": 30_000,
+    "selling_price_per_piece_pkr": 300,
     "min_order_pieces": 10,
     "stock_city": "Lahore",
 }

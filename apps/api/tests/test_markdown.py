@@ -79,11 +79,15 @@ class TestConditions:
         self, db: Session, lot: Lot, model: StubModel
     ) -> None:
         [result] = markdown_service.run(db)
-        assert lot.lot_price_pkr == 25_000
+        # ADR 0008: the agent sets the offer; the brand's selling price stays.
+        assert lot.discounted_price_per_piece_pkr == 250
+        assert lot.selling_price_per_piece_pkr == 300
+        assert lot.lot_price_pkr == 30_000
         assert result.after_percent == 75
         entry = db.scalar(select(AuditLog).where(AuditLog.action == "lot.marked_down"))
         assert entry is not None and entry.actor_kind == "ai"
-        assert entry.before == {"lot_price_pkr": 30_000, "discount_percent": 70.0}
+        assert entry.before == {"discounted_price_per_piece_pkr": None, "discount_percent": 70.0}
+        assert entry.after == {"discounted_price_per_piece_pkr": 250, "discount_percent": 75.0}
         assert lot.status == LotStatus.LIVE, "a markdown does not reset the brand's approval"
 
     def test_a_reduction_beyond_the_step_is_clamped(
@@ -167,7 +171,7 @@ class TestEndpoints:
         history = client.get(f"/lots/{lot.id}/price-history", headers=auth(owner)).json()
         assert history[0]["action"] == "lot.marked_down"
         assert history[0]["by"] == "ai"
-        assert history[0]["after"]["lot_price_pkr"] == 25_000
+        assert history[0]["after"]["discounted_price_per_piece_pkr"] == 250
 
 
 class TestWithoutAModel:

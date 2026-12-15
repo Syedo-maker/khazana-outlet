@@ -8,6 +8,34 @@ Dates are when the work landed, not when the week nominally fell.
 
 ## [Unreleased]
 
+### Three prices per piece (plan phase 1)
+
+- **Added** Original, selling and an optional discounted price per piece, with
+  an optional offer end, held as `discounted < selling <= original` by the
+  database and explained by the service (ADR 0008). Migration 0022 backfills
+  the selling price from what buyers were already charged per piece.
+- **Changed** Orders, quotes, carts, pools, mixed lots, search, recommendations,
+  the profit helper and bargaining all read one effective price: the offer while
+  it runs, otherwise the selling price. The lot total is derived, and the
+  rounding adjustment for the last buyer ends for new orders.
+- **Changed** Automatic markdowns set only the discounted price, never the
+  selling price (ADR 0001 amended). Offers do not cost a live lot its approval.
+- **Added** The web app shows the original struck through, the price now, the
+  discount and the offer's end; brands set offers from the lot page.
+- **Added** The web app's API types are generated from `docs/openapi.json` and
+  CI fails if they drift.
+- **Deprecated** `lot_price_pkr` as an input; accepted only when it divides
+  exactly by the pieces.
+- **Fixed** An offer past its end date no longer blocks the brand's next edit
+  of the lot: the edit clears it and the audit trail records that. The lot page
+  no longer fills the offer form from an offer that has ended. A test freezes
+  the clock past the end date and checks the catalogue, the lot page, search,
+  orders, bargaining and markdowns all fall back to the selling price.
+- **Fixed** The seed gave lots in shelf life categories no expiry date and
+  could price a lot below its brand's minimum lot value, so the brand could not
+  save any edit to those lots. Expiry dates are now relative to the day the
+  seed runs, and a test edits every seeded live lot.
+
 ### Phase 6, re-planned: a pilot that costs close to nothing
 
 **Orders and money**

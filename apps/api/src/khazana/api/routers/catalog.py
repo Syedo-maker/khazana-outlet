@@ -20,7 +20,7 @@ as a lot identifier.
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile, status
@@ -69,8 +69,23 @@ class LotCreateIn(BaseModel):
     category_id: str
     condition_grade: ConditionGrade
     total_pieces: int = Field(gt=0, le=1_000_000)
+    # The original retail price per piece, shown struck through.
     retail_price_per_piece_pkr: int = Field(gt=0)
-    lot_price_pkr: int = Field(gt=0)
+    # The normal price per piece on Khazana Outlet. Required unless the
+    # deprecated lot_price_pkr is sent instead.
+    selling_price_per_piece_pkr: int | None = Field(default=None, gt=0)
+    # An optional offer below the selling price, with an optional end.
+    discounted_price_per_piece_pkr: int | None = Field(default=None, gt=0)
+    offer_ends_at: datetime | None = None
+    lot_price_pkr: int | None = Field(
+        default=None,
+        gt=0,
+        deprecated=True,
+        description=(
+            "Deprecated: send selling_price_per_piece_pkr. Accepted only when it "
+            "divides exactly by total_pieces."
+        ),
+    )
     min_order_pieces: int = Field(gt=0)
     stock_city: str = Field(min_length=2, max_length=80)
     description: str | None = None
@@ -96,7 +111,19 @@ class LotUpdateIn(BaseModel):
     condition_grade: ConditionGrade | None = None
     total_pieces: int | None = Field(default=None, gt=0, le=1_000_000)
     retail_price_per_piece_pkr: int | None = Field(default=None, gt=0)
-    lot_price_pkr: int | None = Field(default=None, gt=0)
+    selling_price_per_piece_pkr: int | None = Field(default=None, gt=0)
+    # Send null to end an offer. Not a material change: a live lot stays live.
+    discounted_price_per_piece_pkr: int | None = Field(default=None, gt=0)
+    offer_ends_at: datetime | None = None
+    lot_price_pkr: int | None = Field(
+        default=None,
+        gt=0,
+        deprecated=True,
+        description=(
+            "Deprecated: send selling_price_per_piece_pkr. Accepted only when it "
+            "divides exactly by total_pieces."
+        ),
+    )
     min_order_pieces: int | None = Field(default=None, gt=0)
     stock_city: str | None = Field(default=None, min_length=2, max_length=80)
     description: str | None = None
@@ -250,6 +277,10 @@ class LotOut(BaseModel):
     reserved_pieces: int
     available_pieces: int
     retail_price_per_piece_pkr: int
+    selling_price_per_piece_pkr: int
+    discounted_price_per_piece_pkr: int | None = None
+    offer_ends_at: datetime | None = None
+    # The whole lot at the selling price.
     lot_price_pkr: int
     min_order_pieces: int
     stock_city: str
@@ -260,7 +291,12 @@ class LotOut(BaseModel):
     # Derived in the model, so the client never recomputes them and cannot
     # disagree with the server about a discount.
     price_per_piece_pkr: float
+    # What one piece costs now: the offer while it runs, otherwise the selling
+    # price. The discount is off the original, at that price.
+    effective_price_per_piece_pkr: int
+    offer_active: bool
     discount_percent: float
+    selling_discount_percent: float
     manifest_total: int
     is_manifest_balanced: bool
     # The per lot switches for the value band agents. Null inherits the brand.
@@ -363,6 +399,10 @@ class CatalogLotOut(BaseModel):
     total_pieces: int
     available_pieces: int
     retail_price_per_piece_pkr: int
+    selling_price_per_piece_pkr: int
+    discounted_price_per_piece_pkr: int | None = None
+    offer_ends_at: datetime | None = None
+    # The whole lot at the selling price.
     lot_price_pkr: int
     min_order_pieces: int
     stock_city: str
@@ -371,7 +411,12 @@ class CatalogLotOut(BaseModel):
     expiry_date: date | None = None
     available_until: date | None = None
     price_per_piece_pkr: float
+    # What one piece costs now: the offer while it runs, otherwise the selling
+    # price. The discount is off the original, at that price.
+    effective_price_per_piece_pkr: int
+    offer_active: bool
     discount_percent: float
+    selling_discount_percent: float
 
 
 class CatalogPhotoOut(BaseModel):

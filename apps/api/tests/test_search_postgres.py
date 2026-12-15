@@ -157,7 +157,7 @@ def seed_lot(
         condition_grade=ConditionGrade.A,
         total_pieces=50,
         retail_price_per_piece_pkr=2_000,
-        lot_price_pkr=30_000,
+        selling_price_per_piece_pkr=600,
         min_order_pieces=50,
         stock_city="Lahore",
         status=status,

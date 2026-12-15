@@ -29,7 +29,7 @@ BASE_LOT: dict[str, object] = {
     "condition_grade": ConditionGrade.A,
     "total_pieces": 100,
     "retail_price_per_piece_pkr": 1000,
-    "lot_price_pkr": 30_000,
+    "selling_price_per_piece_pkr": 300,
     "min_order_pieces": 10,
     "stock_city": "Lahore",
 }
@@ -119,12 +119,11 @@ def build_submitted_lot(
     **overrides: object,
 ) -> Lot:
     """A lot that has passed readiness and is awaiting a decision."""
-    lot = catalog_service.create_lot(
-        db,
-        brand_id=brand.id,
-        actor=owner,
-        data={**BASE_LOT, "category_id": category_id, **overrides},
-    )
+    data = {**BASE_LOT, "category_id": category_id, **overrides}
+    if "lot_price_pkr" in overrides:
+        # An older test pricing by lot total: let the service convert it.
+        data.pop("selling_price_per_piece_pkr")
+    lot = catalog_service.create_lot(db, brand_id=brand.id, actor=owner, data=data)
     ready_lot(db, lot, owner, offset=offset)
     approval_service.submit(db, lot=lot, actor=owner)
     db.commit()

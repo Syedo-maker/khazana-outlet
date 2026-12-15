@@ -77,6 +77,7 @@ APPROVAL_SNAPSHOT_FIELDS = (
     "condition_grade",
     "total_pieces",
     "retail_price_per_piece_pkr",
+    "selling_price_per_piece_pkr",
     "lot_price_pkr",
     "min_order_pieces",
     "stock_city",

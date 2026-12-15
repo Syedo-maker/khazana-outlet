@@ -96,13 +96,19 @@ export function LotAgents({
                 <li key={`${move.at}-${move.action}`} className="py-2">
                   <span className="text-ink-faint">{dateTime(move.at)}</span>{" "}
                   {move.action === "lot.marked_down" &&
-                  typeof move.before?.lot_price_pkr === "number" &&
-                  typeof move.after?.lot_price_pkr === "number"
-                    ? t(locale, "agents.markedDown", {
-                        before: pkr(move.before.lot_price_pkr),
-                        after: pkr(move.after.lot_price_pkr),
+                  typeof move.after?.discounted_price_per_piece_pkr === "number"
+                    ? t(locale, "agents.offerSet", {
+                        after: pkr(move.after.discounted_price_per_piece_pkr),
                       })
-                    : t(locale, "agents.switched")}
+                    : move.action === "lot.marked_down" &&
+                        typeof move.before?.lot_price_pkr === "number" &&
+                        typeof move.after?.lot_price_pkr === "number"
+                      ? // Markdowns before the three price model changed the lot price.
+                        t(locale, "agents.markedDown", {
+                          before: pkr(move.before.lot_price_pkr),
+                          after: pkr(move.after.lot_price_pkr),
+                        })
+                      : t(locale, "agents.switched")}
                   {move.note ? <span className="block text-ink-soft">{move.note}</span> : null}
                 </li>
               ))}

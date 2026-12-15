@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { AppShell, BRAND_NAV } from "@/components/AppShell";
+import { PriceTag } from "@/components/PriceTag";
 import { Badge, Card, CardBody } from "@/components/ui/Card";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/States";
 import { ApiError, catalog, type Lot, type LotStatus } from "@/lib/api";
@@ -127,20 +128,12 @@ export default function LotsPage() {
                     </p>
                   </div>
 
-                  <dl className="flex shrink-0 gap-6 text-sm">
-                    <div>
-                      <dt className="text-xs uppercase tracking-wide text-ink-faint">
-                        {t(locale, "lots.price")}
-                      </dt>
-                      <dd className="font-semibold">{pkr(lot.lot_price_pkr)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs uppercase tracking-wide text-ink-faint">
-                        {t(locale, "lots.discount")}
-                      </dt>
-                      <dd className="font-semibold">{Math.round(lot.discount_percent)}%</dd>
-                    </div>
-                  </dl>
+                  <div className="shrink-0">
+                    <PriceTag lot={lot} locale={locale} />
+                    <p className="text-xs text-ink-faint">
+                      {t(locale, "lots.price")} {pkr(lot.lot_price_pkr)}
+                    </p>
+                  </div>
                 </CardBody>
               </Card>
             </li>

@@ -61,3 +61,35 @@ def test_the_seed_shows_cash_on_delivery_paid_to_the_brand(db: Session) -> None:
     ids = [order.id for order in direct]
     assert not db.scalars(select(Payment).where(Payment.order_id.in_(ids))).all()
     assert db.scalar(select(func.count()).select_from(CommissionInvoice)) == 1
+
+
+def test_a_brand_can_edit_every_seeded_live_lot(db: Session) -> None:
+    """The seed must only make lots the service itself would accept.
+
+    A skincare lot without an expiry date, for one, would refuse every edit
+    the brand made, an offer included.
+    """
+    from datetime import date
+
+    from khazana.models import Brand, Category, User
+    from khazana.services import catalog_service
+
+    seed(db)
+    lots = db.scalars(select(Lot).where(Lot.status == LotStatus.LIVE)).all()
+    assert lots
+    shelf_life = 0
+    for lot in lots:
+        category = db.get(Category, lot.category_id)
+        assert category is not None
+        if category.requires_expiry:
+            shelf_life += 1
+            assert lot.expiry_date is not None and lot.expiry_date > date.today()
+        brand = db.get(Brand, lot.brand_id)
+        assert brand is not None
+        owner = db.scalar(select(User).where(User.phone == brand.contact_phone))
+        assert owner is not None
+        catalog_service.update_lot(
+            db, lot=lot, actor=owner, changes={"season": lot.season or "All season"}
+        )
+        assert LotStatus(lot.status) == LotStatus.LIVE
+    assert shelf_life, "the seed has a live lot in a category with a shelf life"

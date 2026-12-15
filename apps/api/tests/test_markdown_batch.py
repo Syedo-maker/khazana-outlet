@@ -103,10 +103,10 @@ def test_offline_the_batch_answers_at_once(db: Session, lot: Lot, monkeypatch) -
             from_fixture=True,
         ),
     )
-    before = lot.lot_price_pkr
+    before = lot.effective_price_per_piece_pkr
     results = markdown_service.submit_batch(db)
     assert [r.lot_id for r in results] == [lot.id]
-    assert lot.lot_price_pkr < before
+    assert lot.effective_price_per_piece_pkr < before
     job = db.scalars(select(AiJob)).one()
     assert job.mode == AiMode.OFFLINE
     assert (job.batch_id or "").startswith("offline-")
@@ -115,7 +115,7 @@ def test_offline_the_batch_answers_at_once(db: Session, lot: Lot, monkeypatch) -
 def test_a_live_batch_is_applied_when_it_ends_at_half_price(
     db: Session, lot: Lot, batches: _FakeBatches
 ) -> None:
-    before = lot.lot_price_pkr
+    before = lot.effective_price_per_piece_pkr
     assert markdown_service.submit_batch(db) == []
     job = db.scalars(select(AiJob)).one()
     assert (job.status, job.batch_id) == (AiJobStatus.RUNNING, "msgbatch_1")
@@ -127,13 +127,13 @@ def test_a_live_batch_is_applied_when_it_ends_at_half_price(
     assert markdown_service.collect_batch(db) == []
     markdown_service.submit_batch(db, now=datetime.now(UTC) + timedelta(days=1))
     assert len(batches.created) == 1
-    assert lot.lot_price_pkr == before
+    assert lot.effective_price_per_piece_pkr == before
 
     batches.status = "ended"
     results = markdown_service.collect_batch(db)
     assert [r.lot_id for r in results] == [lot.id]
     db.refresh(lot)
-    assert lot.lot_price_pkr < before
+    assert lot.effective_price_per_piece_pkr < before
     db.refresh(job)
     assert (job.status, job.mode) == (AiJobStatus.SUCCEEDED, AiMode.BATCH)
     output = db.scalars(select(AiOutput)).one()
@@ -146,14 +146,14 @@ def test_a_live_batch_is_applied_when_it_ends_at_half_price(
 def test_a_lot_that_changed_while_the_batch_ran_is_left_alone(
     db: Session, lot: Lot, batches: _FakeBatches
 ) -> None:
-    before = lot.lot_price_pkr
+    before = lot.effective_price_per_piece_pkr
     markdown_service.submit_batch(db)
     lot.status = LotStatus.SOLD
     db.commit()
     batches.status = "ended"
     assert markdown_service.collect_batch(db) == []
     db.refresh(lot)
-    assert lot.lot_price_pkr == before
+    assert lot.effective_price_per_piece_pkr == before
 
 
 def test_a_failed_request_marks_its_job_failed(

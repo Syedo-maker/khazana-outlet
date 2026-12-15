@@ -32,6 +32,7 @@ from ..ai.schemas import MarkdownDecision
 from ..core.errors import AiUnavailable
 from ..models import BrandPolicy, Category, Lot, Order, utcnow
 from ..models.base import as_utc
+from ..models.catalog import percent_off
 from ..models.enums import SOLD_ORDER_STATUSES, AiFeature, LotStatus
 from . import audit_service
 
@@ -75,10 +76,9 @@ def _due(lot: Lot, policy: BrandPolicy, now: datetime) -> bool:
     return (now - last).days >= policy.markdown_interval_days
 
 
-def new_lot_price(lot: Lot, discount_percent: float) -> int:
-    """The lot price for a discount, rounded down to a whole rupee per piece."""
-    per_piece = floor(lot.retail_price_per_piece_pkr * (1 - discount_percent / 100))
-    return per_piece * lot.total_pieces
+def offer_price(lot: Lot, discount_percent: float) -> int:
+    """The per piece price for a discount off the original, rounded down."""
+    return floor(lot.retail_price_per_piece_pkr * (1 - discount_percent / 100))
 
 
 def _eligible(db: Session, now: datetime) -> list[tuple[Lot, BrandPolicy]]:
@@ -247,6 +247,9 @@ def _apply(
     """Clamp the model's reduction to the step and the ceiling, then apply it.
 
     Condition 2 of ADR 0001 lives here, for the live and the batch path alike.
+    A markdown sets only the discounted price, never the brand's selling price
+    (ADR 0008), and it stays below the selling price, so a cut that would not
+    go below it changes nothing.
     """
     ceiling = _ceiling(policy)
     current = lot.discount_percent
@@ -255,11 +258,14 @@ def _apply(
     step = float(policy.markdown_step_percent)
     reduction = clamp_reduction(decision.reduce_by_percent, step)
     target = min(ceiling, current + reduction)
-    before_price = lot.lot_price_pkr
-    after_price = new_lot_price(lot, target)
+    before_price = lot.effective_price_per_piece_pkr
+    after_price = offer_price(lot, target)
     # Rounding a piece price down can never take the lot past the ceiling.
-    while after_price < before_price and _discount(lot, after_price) > ceiling:
-        after_price += lot.total_pieces
+    while (
+        after_price < before_price
+        and percent_off(lot.retail_price_per_piece_pkr, after_price) > ceiling
+    ):
+        after_price += 1
 
     lot.last_markdown_at = now
     outcome = MarkdownResult(
@@ -270,8 +276,11 @@ def _apply(
         proposed_percent=float(decision.reduce_by_percent),
         reason=decision.reason,
     )
-    if after_price < before_price:
-        lot.lot_price_pkr = after_price
+    if after_price < before_price and after_price < lot.selling_price_per_piece_pkr:
+        before_offer = lot.discounted_price_per_piece_pkr
+        lot.discounted_price_per_piece_pkr = after_price
+        # An agent's offer runs until the brand changes it.
+        lot.offer_ends_at = None
         outcome.after_percent = round(lot.discount_percent, 2)
         audit_service.record(
             db,
@@ -280,14 +289,15 @@ def _apply(
             entity_id=lot.id,
             brand_id=lot.brand_id,
             actor_kind=audit_service.ACTOR_AI,
-            before={"lot_price_pkr": before_price, "discount_percent": round(current, 2)},
-            after={"lot_price_pkr": after_price, "discount_percent": outcome.after_percent},
+            before={
+                "discounted_price_per_piece_pkr": before_offer,
+                "discount_percent": round(current, 2),
+            },
+            after={
+                "discounted_price_per_piece_pkr": after_price,
+                "discount_percent": outcome.after_percent,
+            },
             note=decision.reason[:300],
         )
     db.flush()
     return outcome
-
-
-def _discount(lot: Lot, lot_price: int) -> float:
-    retail_total = lot.retail_price_per_piece_pkr * lot.total_pieces
-    return (1 - lot_price / retail_total) * 100 if retail_total else 0.0
