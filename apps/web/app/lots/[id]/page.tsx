@@ -2,6 +2,7 @@
 
 import { dateTime } from "@/lib/format";
 import { RedirectCard } from "@/components/RedirectCard";
+import { OfferPanel } from "@/components/OfferPanel";
 import { LotAgents } from "@/components/LotAgents";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -175,14 +176,22 @@ export default function LotPage() {
 
       <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t(locale, "lots.pieces")} value={String(lot.total_pieces)} />
-        <Stat label={t(locale, "lots.price")} value={pkr(lot.lot_price_pkr)} />
         <Stat
-          label={t(locale, "lots.perPiece")}
-          value={pkr(Math.round(lot.price_per_piece_pkr))}
-          note={`${Math.round(lot.discount_percent)}% ${t(locale, "lots.discount").toLowerCase()}`}
+          label={t(locale, "price.original")}
+          value={pkr(lot.retail_price_per_piece_pkr)}
+          note={t(locale, "catalog.perPiece")}
+        />
+        <Stat
+          label={t(locale, "price.selling")}
+          value={pkr(lot.selling_price_per_piece_pkr)}
+          note={`${Math.round(lot.selling_discount_percent)}% ${t(locale, "lots.discount").toLowerCase()} · ${t(locale, "lots.price")} ${pkr(lot.lot_price_pkr)}`}
         />
         <Stat label={t(locale, "lots.city")} value={lot.stock_city} />
       </dl>
+
+      {["draft", "approved", "live", "paused"].includes(lot.status) ? (
+        <OfferPanel lot={lot} token={token} locale={locale} onChanged={load} />
+      ) : null}
 
       <LotAgents
         lotId={lot.id}

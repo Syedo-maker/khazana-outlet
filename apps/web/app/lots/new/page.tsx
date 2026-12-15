@@ -9,15 +9,18 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Field, SelectInput, TextArea, TextInput } from "@/components/ui/Field";
 import type { ConditionGrade } from "@/lib/api";
+import { pkr } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { market } from "@/lib/market";
 
+// The three prices are per piece (ADR 0008): original, selling, and an
+// optional discounted price for an offer, entered further down.
 const NUMBER_FIELDS = [
   ["total_pieces", "lots.pieces"],
-  ["retail_price_per_piece_pkr", "newLot.retail"],
-  ["lot_price_pkr", "lots.price"],
   ["min_order_pieces", "newLot.minimum"],
+  ["retail_price_per_piece_pkr", "price.original"],
+  ["selling_price_per_piece_pkr", "price.selling"],
 ] as const;
 
 type NumberField = (typeof NUMBER_FIELDS)[number][0];
@@ -35,10 +38,19 @@ function NewLotContent({ session }: { session: Session }) {
   const [description, setDescription] = useState("");
   const [numbers, setNumbers] = useState<Record<NumberField, string>>({
     total_pieces: "",
-    retail_price_per_piece_pkr: "",
-    lot_price_pkr: "",
     min_order_pieces: "",
+    retail_price_per_piece_pkr: "",
+    selling_price_per_piece_pkr: "",
   });
+  const [offer, setOffer] = useState("");
+  const [offerEnds, setOfferEnds] = useState("");
+
+  const original = Number(numbers.retail_price_per_piece_pkr);
+  const selling = Number(numbers.selling_price_per_piece_pkr);
+  const pieces = Number(numbers.total_pieces);
+  const offerPrice = Number(offer);
+  const percentOff = (price: number) =>
+    original > 0 && price > 0 ? Math.round((1 - price / original) * 100) : null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -51,9 +63,11 @@ function NewLotContent({ session }: { session: Session }) {
         stock_city: city,
         season: season || undefined,
         description: description || undefined,
-        total_pieces: Number(numbers.total_pieces),
-        retail_price_per_piece_pkr: Number(numbers.retail_price_per_piece_pkr),
-        lot_price_pkr: Number(numbers.lot_price_pkr),
+        total_pieces: pieces,
+        retail_price_per_piece_pkr: original,
+        selling_price_per_piece_pkr: selling,
+        discounted_price_per_piece_pkr: offerPrice > 0 ? offerPrice : null,
+        offer_ends_at: offerPrice > 0 && offerEnds ? new Date(offerEnds).toISOString() : null,
         min_order_pieces: Number(numbers.min_order_pieces),
       });
       router.push(`/lots/${lot.id}`);
@@ -124,6 +138,46 @@ function NewLotContent({ session }: { session: Session }) {
                     />
                   </Field>
                 ))}
+                {percentOff(selling) !== null && pieces > 0 ? (
+                  <p className="-mt-1 mb-2 text-sm text-ink-soft md:col-span-2" role="status">
+                    {t(locale, "price.sellingPreview", {
+                      percent: percentOff(selling) ?? 0,
+                      amount: pkr(selling * pieces),
+                    })}
+                  </p>
+                ) : null}
+                <Field
+                  label={t(locale, "price.discounted")}
+                  htmlFor="offer"
+                  hint={t(locale, "price.optionalOffer")}
+                >
+                  <TextInput
+                    id="offer"
+                    hasHint
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={offer}
+                    onChange={(event) => setOffer(event.target.value)}
+                  />
+                </Field>
+                <Field label={t(locale, "price.offerEnds")} htmlFor="offer-ends">
+                  <TextInput
+                    id="offer-ends"
+                    type="datetime-local"
+                    disabled={!offer}
+                    value={offerEnds}
+                    onChange={(event) => setOfferEnds(event.target.value)}
+                  />
+                </Field>
+                {offerPrice > 0 && percentOff(offerPrice) !== null ? (
+                  <p className="-mt-1 mb-2 text-sm text-ink-soft md:col-span-2" role="status">
+                    {t(locale, "price.offerPreview", {
+                      percent: percentOff(offerPrice) ?? 0,
+                      amount: pkr(offerPrice * pieces),
+                    })}
+                  </p>
+                ) : null}
                 <Field label={t(locale, "lots.city")} htmlFor="city">
                   <TextInput
                     id="city"

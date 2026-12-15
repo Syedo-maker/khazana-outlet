@@ -1,6 +1,7 @@
 "use client";
 
 import { SizeGuideCard } from "@/components/SizeGuideCard";
+import { PriceTag } from "@/components/PriceTag";
 import { NegotiationCard } from "@/components/NegotiationCard";
 import { OpenPoolCard } from "@/components/pools/OpenPoolCard";
 import { ProfitCard } from "@/components/ProfitCard";
@@ -14,7 +15,6 @@ import { RoleShell, type Session } from "@/components/RoleShell";
 import { Button } from "@/components/ui/Button";
 import { Badge, Card, CardBody, CardHeader, CardTitle, Stat } from "@/components/ui/Card";
 import { TextInput } from "@/components/ui/Field";
-import { pkr } from "@/lib/format";
 import { useAction, useResource } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { market, type CatalogDetail } from "@/lib/market";
@@ -144,15 +144,10 @@ function ListingContent({ session, lotId }: { session: Session; lotId: string })
                 </p>
               ) : null}
 
+              <div className="mt-6">
+                <PriceTag lot={detail.lot} locale={locale} size="lg" />
+              </div>
               <dl className="my-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Stat
-                  label={t(locale, "lots.perPiece")}
-                  value={pkr(detail.lot.price_per_piece_pkr)}
-                />
-                <Stat
-                  label={t(locale, "lots.discount")}
-                  value={`${Math.round(detail.lot.discount_percent)}%`}
-                />
                 <Stat
                   label={t(locale, "listing.available")}
                   value={String(detail.lot.available_pieces)}

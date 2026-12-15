@@ -16,6 +16,7 @@ import {
   type PhotoKind,
   type Visibility,
 } from "./api";
+import type { components } from "./api-types";
 
 export type OrderStatus =
   | "created"
@@ -47,25 +48,8 @@ export type DisputeStatus =
   | "resolved_seller"
   | "withdrawn";
 
-export type CatalogLot = {
-  id: string;
-  lot_code: string;
-  category_id: string;
-  title: string;
-  description: string | null;
-  season: string | null;
-  condition_grade: ConditionGrade;
-  total_pieces: number;
-  available_pieces: number;
-  retail_price_per_piece_pkr: number;
-  lot_price_pkr: number;
-  min_order_pieces: number;
-  stock_city: string;
-  status: LotStatus;
-  visibility: Visibility;
-  price_per_piece_pkr: number;
-  discount_percent: number;
-};
+/** A listing as buyers see it, generated from the API description. */
+export type CatalogLot = components["schemas"]["CatalogLotOut"];
 
 export type CatalogItem = {
   lot: CatalogLot;
@@ -556,19 +540,10 @@ export type Payout = {
   run_id: string | null;
 };
 
-export type NewLot = {
-  brand_id: string;
-  title: string;
-  category_id: string;
-  condition_grade: ConditionGrade;
-  total_pieces: number;
-  retail_price_per_piece_pkr: number;
-  lot_price_pkr: number;
-  min_order_pieces: number;
-  stock_city: string;
-  description?: string;
-  season?: string;
-};
+/** What a brand sends to create a lot, generated from the API description. */
+export type NewLot = components["schemas"]["LotCreateIn"];
+/** What a brand sends to change a lot. Send null to end an offer. */
+export type LotChanges = components["schemas"]["LotUpdateIn"];
 
 export type Region = { x: number; y: number; width: number; height: number };
 
@@ -874,6 +849,8 @@ export const market = {
 
   createLot: (token: string, body: NewLot) =>
     request<LotDetail>("/lots", { method: "POST", token, body }),
+  updateLot: (token: string, lotId: string, body: LotChanges) =>
+    request<LotDetail>(`/lots/${lotId}`, { method: "PATCH", token, body }),
   setRegionLock: (token: string, lotId: string, cities: string[]) =>
     request<LotDetail>(`/lots/${lotId}/region-lock`, {
       method: "PUT",

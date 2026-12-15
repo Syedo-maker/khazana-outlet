@@ -165,6 +165,14 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci || npm install
+      - name: The web app's API types match the API description
+        # docs/openapi.json is generated from the API and checked by its own
+        # contract test, so a type here that differs from it is drift.
+        run: |
+          npm run api-types
+          git diff --exit-code -- lib/api-types.ts \
+            || { echo "Run: cd apps/web && npm run api-types"; exit 1; }
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
 

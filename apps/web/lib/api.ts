@@ -5,6 +5,8 @@
  * network failure message are handled once. A component never calls `fetch`.
  */
 
+import type { components } from "./api-types";
+
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 /** The error shape the API returns from its own handler. */
@@ -289,32 +291,14 @@ export type LotDefect = {
   photo_id: string | null;
 };
 
-export type Lot = {
-  id: string;
-  lot_code: string;
-  brand_id: string;
-  category_id: string;
-  title: string;
-  description: string | null;
-  season: string | null;
-  condition_grade: ConditionGrade;
-  total_pieces: number;
-  reserved_pieces: number;
-  available_pieces: number;
-  retail_price_per_piece_pkr: number;
-  lot_price_pkr: number;
-  min_order_pieces: number;
-  stock_city: string;
-  status: LotStatus;
-  visibility: Visibility;
-  expiry_date: string | null;
-  available_until: string | null;
-  // Derived server side, so the client never disagrees about a discount.
-  price_per_piece_pkr: number;
-  discount_percent: number;
-  manifest_total: number;
-  is_manifest_balanced: boolean;
-};
+/**
+ * A lot as the API returns it, generated from docs/openapi.json so the two can
+ * never drift (`npm run api-types`, checked in CI). The three prices per
+ * piece: `retail_price_per_piece_pkr` is the original price, then the selling
+ * price and an optional offer; `effective_price_per_piece_pkr` is what one
+ * piece costs now, computed by the server.
+ */
+export type Lot = components["schemas"]["LotOut"];
 
 export type LotDetail = Lot & {
   bargaining_enabled: boolean | null;
