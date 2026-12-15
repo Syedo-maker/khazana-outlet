@@ -178,7 +178,7 @@ def coverage(db: Session, pool: Pool, lot: Lot) -> Coverage:
     if pieces < lot.min_order_pieces and not takes_all:
         shortfall.append(f"Together the pool needs {lot.min_order_pieces} pieces; it has {pieces}.")
     policy = db.scalar(select(BrandPolicy).where(BrandPolicy.brand_id == lot.brand_id))
-    unit = -(-lot.lot_price_pkr // lot.total_pieces)
+    unit = lot.effective_price_per_piece_pkr
     if policy and pieces * unit < policy.min_lot_value_pkr and not takes_all:
         shortfall.append(
             f"Together the pool needs an order value of {policy.min_lot_value_pkr:,} PKR."

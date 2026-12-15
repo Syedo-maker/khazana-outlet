@@ -1695,6 +1695,21 @@
       "title": "Discount Percent",
       "type": "number"
      },
+     "discounted_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discounted Price Per Piece Pkr"
+     },
+     "effective_price_per_piece_pkr": {
+      "title": "Effective Price Per Piece Pkr",
+      "type": "integer"
+     },
      "expiry_date": {
       "anyOf": [
        {
@@ -1723,6 +1738,22 @@
       "title": "Min Order Pieces",
       "type": "integer"
      },
+     "offer_active": {
+      "title": "Offer Active",
+      "type": "boolean"
+     },
+     "offer_ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Ends At"
+     },
      "price_per_piece_pkr": {
       "title": "Price Per Piece Pkr",
       "type": "number"
@@ -1741,6 +1772,14 @@
        }
       ],
       "title": "Season"
+     },
+     "selling_discount_percent": {
+      "title": "Selling Discount Percent",
+      "type": "number"
+     },
+     "selling_price_per_piece_pkr": {
+      "title": "Selling Price Per Piece Pkr",
+      "type": "integer"
      },
      "status": {
       "$ref": "#/components/schemas/LotStatus"
@@ -1770,13 +1809,17 @@
      "total_pieces",
      "available_pieces",
      "retail_price_per_piece_pkr",
+     "selling_price_per_piece_pkr",
      "lot_price_pkr",
      "min_order_pieces",
      "stock_city",
      "status",
      "visibility",
      "price_per_piece_pkr",
-     "discount_percent"
+     "effective_price_per_piece_pkr",
+     "offer_active",
+     "discount_percent",
+     "selling_discount_percent"
     ],
     "title": "CatalogLotOut",
     "type": "object"
@@ -3795,6 +3838,18 @@
       ],
       "title": "Description"
      },
+     "discounted_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discounted Price Per Piece Pkr"
+     },
      "expiry_date": {
       "anyOf": [
        {
@@ -3808,14 +3863,35 @@
       "title": "Expiry Date"
      },
      "lot_price_pkr": {
-      "exclusiveMinimum": 0.0,
-      "title": "Lot Price Pkr",
-      "type": "integer"
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "deprecated": true,
+      "description": "Deprecated: send selling_price_per_piece_pkr. Accepted only when it divides exactly by total_pieces.",
+      "title": "Lot Price Pkr"
      },
      "min_order_pieces": {
       "exclusiveMinimum": 0.0,
       "title": "Min Order Pieces",
       "type": "integer"
+     },
+     "offer_ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Ends At"
      },
      "retail_price_per_piece_pkr": {
       "exclusiveMinimum": 0.0,
@@ -3833,6 +3909,18 @@
        }
       ],
       "title": "Season"
+     },
+     "selling_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Selling Price Per Piece Pkr"
      },
      "stock_city": {
       "maxLength": 80,
@@ -3872,7 +3960,6 @@
      "condition_grade",
      "total_pieces",
      "retail_price_per_piece_pkr",
-     "lot_price_pkr",
      "min_order_pieces",
      "stock_city"
     ],
@@ -3952,6 +4039,21 @@
       "title": "Discount Percent",
       "type": "number"
      },
+     "discounted_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discounted Price Per Piece Pkr"
+     },
+     "effective_price_per_piece_pkr": {
+      "title": "Effective Price Per Piece Pkr",
+      "type": "integer"
+     },
      "excluded_cities": {
       "items": {
        "type": "string"
@@ -4002,6 +4104,22 @@
       "title": "Min Order Pieces",
       "type": "integer"
      },
+     "offer_active": {
+      "title": "Offer Active",
+      "type": "boolean"
+     },
+     "offer_ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Ends At"
+     },
      "photos": {
       "items": {
        "$ref": "#/components/schemas/PhotoOut"
@@ -4031,6 +4149,14 @@
        }
       ],
       "title": "Season"
+     },
+     "selling_discount_percent": {
+      "title": "Selling Discount Percent",
+      "type": "number"
+     },
+     "selling_price_per_piece_pkr": {
+      "title": "Selling Price Per Piece Pkr",
+      "type": "integer"
      },
      "status": {
       "$ref": "#/components/schemas/LotStatus"
@@ -4062,13 +4188,17 @@
      "reserved_pieces",
      "available_pieces",
      "retail_price_per_piece_pkr",
+     "selling_price_per_piece_pkr",
      "lot_price_pkr",
      "min_order_pieces",
      "stock_city",
      "status",
      "visibility",
      "price_per_piece_pkr",
+     "effective_price_per_piece_pkr",
+     "offer_active",
      "discount_percent",
+     "selling_discount_percent",
      "manifest_total",
      "is_manifest_balanced"
     ],
@@ -4222,6 +4352,21 @@
       "title": "Discount Percent",
       "type": "number"
      },
+     "discounted_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discounted Price Per Piece Pkr"
+     },
+     "effective_price_per_piece_pkr": {
+      "title": "Effective Price Per Piece Pkr",
+      "type": "integer"
+     },
      "expiry_date": {
       "anyOf": [
        {
@@ -4258,6 +4403,22 @@
       "title": "Min Order Pieces",
       "type": "integer"
      },
+     "offer_active": {
+      "title": "Offer Active",
+      "type": "boolean"
+     },
+     "offer_ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Ends At"
+     },
      "price_per_piece_pkr": {
       "title": "Price Per Piece Pkr",
       "type": "number"
@@ -4280,6 +4441,14 @@
        }
       ],
       "title": "Season"
+     },
+     "selling_discount_percent": {
+      "title": "Selling Discount Percent",
+      "type": "number"
+     },
+     "selling_price_per_piece_pkr": {
+      "title": "Selling Price Per Piece Pkr",
+      "type": "integer"
      },
      "status": {
       "$ref": "#/components/schemas/LotStatus"
@@ -4311,13 +4480,17 @@
      "reserved_pieces",
      "available_pieces",
      "retail_price_per_piece_pkr",
+     "selling_price_per_piece_pkr",
      "lot_price_pkr",
      "min_order_pieces",
      "stock_city",
      "status",
      "visibility",
      "price_per_piece_pkr",
+     "effective_price_per_piece_pkr",
+     "offer_active",
      "discount_percent",
+     "selling_discount_percent",
      "manifest_total",
      "is_manifest_balanced"
     ],
@@ -4398,6 +4571,18 @@
       ],
       "title": "Description"
      },
+     "discounted_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discounted Price Per Piece Pkr"
+     },
      "expiry_date": {
       "anyOf": [
        {
@@ -4420,6 +4605,8 @@
         "type": "null"
        }
       ],
+      "deprecated": true,
+      "description": "Deprecated: send selling_price_per_piece_pkr. Accepted only when it divides exactly by total_pieces.",
       "title": "Lot Price Pkr"
      },
      "min_order_pieces": {
@@ -4433,6 +4620,18 @@
        }
       ],
       "title": "Min Order Pieces"
+     },
+     "offer_ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Ends At"
      },
      "retail_price_per_piece_pkr": {
       "anyOf": [
@@ -4457,6 +4656,18 @@
        }
       ],
       "title": "Season"
+     },
+     "selling_price_per_piece_pkr": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Selling Price Per Piece Pkr"
      },
      "stock_city": {
       "anyOf": [

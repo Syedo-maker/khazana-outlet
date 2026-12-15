@@ -30,10 +30,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKey
+from .base import Base, SoftDeleteMixin, TimestampMixin, UUIDPrimaryKey, as_utc, utcnow
 from .enums import (
     ApprovalAction,
     ConditionGrade,
@@ -95,7 +96,18 @@ class Lot(UUIDPrimaryKey, TimestampMixin, SoftDeleteMixin, Base):
     # Pieces held by orders that have not been cancelled or refunded. Changed
     # only under a row lock, so the same stock cannot be sold twice.
     reserved_pieces: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Three prices per piece, the way brands show them (ADR 0008):
+    # the original retail price, shown struck through; the selling price, the
+    # normal price on Khazana Outlet; and an optional discounted price for an
+    # offer, with an optional end. The rule discounted < selling <= original is
+    # a database constraint. `retail_price_per_piece_pkr` is the original price.
     retail_price_per_piece_pkr: Mapped[int] = mapped_column(Integer, nullable=False)
+    selling_price_per_piece_pkr: Mapped[int] = mapped_column(Integer, nullable=False)
+    discounted_price_per_piece_pkr: Mapped[int | None] = mapped_column(Integer, default=None)
+    offer_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # The whole lot at the selling price. Derived, never entered: kept equal to
+    # selling price times pieces before every write (see the listener below)
+    # and by a constraint, so existing readers of a lot total stay consistent.
     lot_price_pkr: Mapped[int] = mapped_column(Integer, nullable=False)
     min_order_pieces: Mapped[int] = mapped_column(Integer, nullable=False)
 
@@ -144,15 +156,33 @@ class Lot(UUIDPrimaryKey, TimestampMixin, SoftDeleteMixin, Base):
 
     # Derived values are computed rather than stored, so they cannot drift.
     @property
+    def offer_active(self) -> bool:
+        if self.discounted_price_per_piece_pkr is None:
+            return False
+        ends = self.offer_ends_at
+        return ends is None or as_utc(ends) > utcnow()
+
+    @property
+    def effective_price_per_piece_pkr(self) -> int:
+        """What one piece costs right now: the offer while it runs, otherwise
+        the selling price. Every charge and comparison reads this."""
+        if self.offer_active:
+            assert self.discounted_price_per_piece_pkr is not None
+            return self.discounted_price_per_piece_pkr
+        return self.selling_price_per_piece_pkr
+
+    @property
     def price_per_piece_pkr(self) -> float:
-        return self.lot_price_pkr / self.total_pieces if self.total_pieces else 0.0
+        return float(self.effective_price_per_piece_pkr)
 
     @property
     def discount_percent(self) -> float:
-        retail_total = self.retail_price_per_piece_pkr * self.total_pieces
-        if retail_total <= 0:
-            return 0.0
-        return round((1 - self.lot_price_pkr / retail_total) * 100, 2)
+        """Off the original price, at the price a buyer pays now."""
+        return percent_off(self.retail_price_per_piece_pkr, self.effective_price_per_piece_pkr)
+
+    @property
+    def selling_discount_percent(self) -> float:
+        return percent_off(self.retail_price_per_piece_pkr, self.selling_price_per_piece_pkr)
 
     @property
     def available_pieces(self) -> int:
@@ -179,6 +209,20 @@ class Lot(UUIDPrimaryKey, TimestampMixin, SoftDeleteMixin, Base):
         ),
         CheckConstraint("lot_price_pkr > 0", name="lot_price_positive"),
         CheckConstraint("retail_price_per_piece_pkr > 0", name="retail_price_positive"),
+        CheckConstraint(
+            "selling_price_per_piece_pkr > 0 "
+            "and selling_price_per_piece_pkr <= retail_price_per_piece_pkr",
+            name="selling_within_original",
+        ),
+        CheckConstraint(
+            "discounted_price_per_piece_pkr is null or (discounted_price_per_piece_pkr > 0 "
+            "and discounted_price_per_piece_pkr < selling_price_per_piece_pkr)",
+            name="offer_below_selling",
+        ),
+        CheckConstraint(
+            "lot_price_pkr = selling_price_per_piece_pkr * total_pieces",
+            name="lot_price_is_selling_times_pieces",
+        ),
         CheckConstraint(
             "min_order_pieces > 0 and min_order_pieces <= total_pieces",
             name="min_order_within_lot",
@@ -387,3 +431,18 @@ class ListingApproval(UUIDPrimaryKey, TimestampMixin, Base):
     lot: Mapped[Lot] = relationship(back_populates="approvals")
 
     __table_args__ = (Index("ix_approvals_lot_created", "lot_id", "created_at"),)
+
+
+def percent_off(original: int, price: int) -> float:
+    """How far below the original a price is, as a percentage to two places."""
+    if original <= 0:
+        return 0.0
+    return round((1 - price / original) * 100, 2)
+
+
+@event.listens_for(Lot, "before_insert")
+@event.listens_for(Lot, "before_update")
+def _derive_lot_price(_mapper: object, _connection: object, lot: Lot) -> None:
+    """Keep the lot total equal to selling price times pieces on every write."""
+    if lot.selling_price_per_piece_pkr is not None and lot.total_pieces is not None:
+        lot.lot_price_pkr = lot.selling_price_per_piece_pkr * lot.total_pieces

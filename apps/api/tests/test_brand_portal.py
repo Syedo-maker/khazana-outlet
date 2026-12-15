@@ -314,7 +314,7 @@ class TestSuspension:
             condition_grade=ConditionGrade.A,
             total_pieces=10,
             retail_price_per_piece_pkr=1000,
-            lot_price_pkr=3000,
+            selling_price_per_piece_pkr=300,
             min_order_pieces=10,
             stock_city="Lahore",
             status=LotStatus.LIVE,

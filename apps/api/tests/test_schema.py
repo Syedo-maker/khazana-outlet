@@ -32,7 +32,7 @@ def build_lot(db: Session, brand_id: str, category_id: str, **overrides: object)
         "condition_grade": ConditionGrade.A,
         "total_pieces": total,
         "retail_price_per_piece_pkr": 1000,
-        "lot_price_pkr": 25_000,
+        "selling_price_per_piece_pkr": 250,
         "min_order_pieces": total,
         "stock_city": "Lahore",
         "status": LotStatus.DRAFT,
@@ -113,7 +113,9 @@ class TestLotConstraints:
             build_lot(db, brand.id, category.id, status=LotStatus.LIVE, approved_at=None)
         db.rollback()
 
-    def test_lot_price_cannot_exceed_retail(self, db: Session, two_brands, category) -> None:  # type: ignore[no-untyped-def]
+    def test_selling_price_cannot_exceed_the_original(
+        self, db: Session, two_brands, category
+    ) -> None:  # type: ignore[no-untyped-def]
         (brand, _), _ = two_brands
         with pytest.raises(IntegrityError):
             build_lot(
@@ -122,7 +124,7 @@ class TestLotConstraints:
                 category.id,
                 total_pieces=10,
                 retail_price_per_piece_pkr=100,
-                lot_price_pkr=2_000,
+                selling_price_per_piece_pkr=200,
             )
         db.rollback()
 
@@ -140,10 +142,11 @@ class TestLotConstraints:
             category.id,
             total_pieces=100,
             retail_price_per_piece_pkr=1_000,
-            lot_price_pkr=20_000,
+            selling_price_per_piece_pkr=200,
         )
         db.commit()
 
+        assert lot.lot_price_pkr == 20_000
         assert lot.price_per_piece_pkr == 200
         assert lot.discount_percent == 80.0
 

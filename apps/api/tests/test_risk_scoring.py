@@ -52,7 +52,7 @@ def make_lot(
         condition_grade=grade,
         total_pieces=pieces,
         retail_price_per_piece_pkr=retail,
-        lot_price_pkr=lot_price,
+        selling_price_per_piece_pkr=-(-(lot_price) // (pieces)),
         min_order_pieces=pieces,
         stock_city="Lahore",
         status=LotStatus.DRAFT,

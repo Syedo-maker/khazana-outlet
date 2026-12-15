@@ -502,6 +502,41 @@ def _seed_resellers(db: Session, rng: random.Random, *, count: int) -> list[Rese
     return profiles
 
 
+RETAIL_TIERS = (450, 900, 1_200, 2_000, 3_500, 5_500)
+
+
+def _meet_min_lot_value(
+    policy: BrandPolicy,
+    *,
+    retail: int,
+    selling: int,
+    lines: list[tuple[str, str, int]],
+) -> tuple[int, int, list[tuple[str, str, int]]]:
+    """Make a seeded lot worth at least the brand's minimum lot value.
+
+    Otherwise the brand could not save any edit to it, an offer included,
+    because every edit re-checks the minimum. Nothing here draws a random
+    number, so the rest of the seed stays the same. A smaller discount comes
+    first, then a higher retail tier, and only a very small lot is scaled up.
+    """
+    total = sum(pieces for _, _, pieces in lines)
+    needed = -(-policy.min_lot_value_pkr // total)
+    if selling >= needed:
+        return retail, selling, lines
+    keep = 1 - float(policy.min_discount_percent) / 100
+    deepest = 1 - float(policy.max_discount_percent) / 100
+    for tier in (tier for tier in RETAIL_TIERS if tier >= retail):
+        # Inside the brand's band at this tier: no less than its smallest
+        # discount and no more than its deepest.
+        price = max(needed, -(-int(tier * deepest * 100) // 100))
+        if price <= int(tier * keep):
+            return tier, price, lines
+    retail = RETAIL_TIERS[-1]
+    selling = int(retail * keep)
+    factor = -(-policy.min_lot_value_pkr // (selling * total))
+    return retail, selling, [(size, color, pieces * factor) for size, color, pieces in lines]
+
+
 def _seed_lots(
     db: Session,
     rng: random.Random,
@@ -545,11 +580,15 @@ def _seed_lots(
             ]
             total_pieces = sum(pieces for _, _, pieces in lines)
 
-            retail = rng.choice([450, 900, 1_200, 2_000, 3_500, 5_500])
+            retail = rng.choice(RETAIL_TIERS)
             discount = rng.uniform(
                 float(policy.min_discount_percent), float(policy.max_discount_percent)
             )
             lot_price = max(1, int(retail * total_pieces * (1 - discount / 100)))
+            retail, selling, lines = _meet_min_lot_value(
+                policy, retail=retail, selling=-(-lot_price // total_pieces), lines=lines
+            )
+            total_pieces = sum(pieces for _, _, pieces in lines)
 
             grade = rng.choices(
                 [ConditionGrade.A, ConditionGrade.B, ConditionGrade.C],
@@ -588,7 +627,9 @@ def _seed_lots(
                 condition_grade=grade,
                 total_pieces=total_pieces,
                 retail_price_per_piece_pkr=retail,
-                lot_price_pkr=lot_price,
+                # What buyers were charged per piece before the three price
+                # model (ADR 0008); the lot total is derived from it.
+                selling_price_per_piece_pkr=selling,
                 min_order_pieces=(
                     total_pieces if not policy.allow_part_lot_orders else max(1, total_pieces // 4)
                 ),
@@ -596,6 +637,14 @@ def _seed_lots(
                 weight_kg=round(total_pieces * rng.uniform(0.15, 0.5), 2),
                 cartons=max(1, total_pieces // 60),
                 available_until=(utcnow() + timedelta(days=rng.randint(14, 120))).date(),
+                # Categories with a shelf life need an expiry date, or the
+                # brand could not edit the lot. Relative to today, and taken
+                # from the counter so the random draws above stay the same.
+                expiry_date=(
+                    (utcnow() + timedelta(days=180 + 30 * (counter % 12))).date()
+                    if category.requires_expiry
+                    else None
+                ),
                 status=status,
                 reserved_pieces=total_pieces if status == LotStatus.SOLD else 0,
                 visibility=policy.default_visibility,

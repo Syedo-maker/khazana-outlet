@@ -61,7 +61,7 @@ def make_lot(
         condition_grade=ConditionGrade.A,
         total_pieces=pieces,
         retail_price_per_piece_pkr=2_000,
-        lot_price_pkr=lot_price,
+        selling_price_per_piece_pkr=-(-(lot_price) // (pieces)),
         min_order_pieces=minimum,
         stock_city=city,
         status=status,

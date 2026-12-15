@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import ColumnElement, Float, Select, cast, func, or_, select
+from sqlalchemy import ColumnElement, Float, Select, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..ai import embeddings, images
@@ -71,12 +71,25 @@ class SearchResult:
     similarity: dict[str, float] = field(default_factory=dict)
 
 
+def _effective_price() -> ColumnElement[Any]:
+    """The per piece price a buyer pays now, in SQL: the offer while it runs,
+    otherwise the selling price. Mirrors Lot.effective_price_per_piece_pkr."""
+    offer_running = and_(
+        Lot.discounted_price_per_piece_pkr.is_not(None),
+        or_(Lot.offer_ends_at.is_(None), Lot.offer_ends_at > utcnow()),
+    )
+    return case(
+        (offer_running, Lot.discounted_price_per_piece_pkr),
+        else_=Lot.selling_price_per_piece_pkr,
+    )
+
+
 def _price_per_piece() -> ColumnElement[Any]:
-    return cast(Lot.lot_price_pkr, Float) / Lot.total_pieces
+    return _effective_price()
 
 
 def _discount_ratio() -> ColumnElement[Any]:
-    return cast(Lot.lot_price_pkr, Float) / (Lot.retail_price_per_piece_pkr * Lot.total_pieces)
+    return cast(_effective_price(), Float) / Lot.retail_price_per_piece_pkr
 
 
 SORTS: dict[str, Callable[[], ColumnElement[Any]]] = {
@@ -127,13 +140,13 @@ def _filter_conditions(db: Session, filters: SearchFilters) -> list[ColumnElemen
 
     # Whole number comparisons, so a rounded price never decides a match.
     if filters.min_price_per_piece_pkr is not None:
-        conditions.append(Lot.lot_price_pkr >= filters.min_price_per_piece_pkr * Lot.total_pieces)
+        conditions.append(_effective_price() >= filters.min_price_per_piece_pkr)
     if filters.max_price_per_piece_pkr is not None:
-        conditions.append(Lot.lot_price_pkr <= filters.max_price_per_piece_pkr * Lot.total_pieces)
+        conditions.append(_effective_price() <= filters.max_price_per_piece_pkr)
     if filters.min_lot_price_pkr is not None:
-        conditions.append(Lot.lot_price_pkr >= filters.min_lot_price_pkr)
+        conditions.append(_effective_price() * Lot.total_pieces >= filters.min_lot_price_pkr)
     if filters.max_lot_price_pkr is not None:
-        conditions.append(Lot.lot_price_pkr <= filters.max_lot_price_pkr)
+        conditions.append(_effective_price() * Lot.total_pieces <= filters.max_lot_price_pkr)
     if filters.min_discount_percent is not None:
         conditions.append(_discount_ratio() <= 1 - filters.min_discount_percent / 100)
     if filters.min_pieces is not None:

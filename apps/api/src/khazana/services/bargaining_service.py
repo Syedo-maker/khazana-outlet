@@ -171,7 +171,8 @@ def start(db: Session, *, buyer: User, lot_id: str, message: str, offer: int | N
     if not bargaining_allowed(lot, policy):
         raise Conflict("The price of this lot is fixed. It is not open to bargaining.")
     assert policy is not None
-    list_price = ceil(lot.lot_price_pkr / lot.total_pieces)
+    # The price a buyer would pay now: an offer while it runs (ADR 0008).
+    list_price = lot.effective_price_per_piece_pkr
     bottom = floor_price(lot, policy)
     if bottom >= list_price:
         raise Conflict("The price of this lot is fixed. It is not open to bargaining.")

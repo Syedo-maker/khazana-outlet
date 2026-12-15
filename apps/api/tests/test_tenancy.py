@@ -28,7 +28,7 @@ def make_lot(db: Session, brand_id: str, category_id: str, code: str) -> Lot:
         condition_grade=ConditionGrade.A,
         total_pieces=100,
         retail_price_per_piece_pkr=1000,
-        lot_price_pkr=25_000,
+        selling_price_per_piece_pkr=250,
         min_order_pieces=100,
         stock_city="Lahore",
         status=LotStatus.DRAFT,

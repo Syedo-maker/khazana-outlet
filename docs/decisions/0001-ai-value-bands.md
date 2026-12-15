@@ -154,3 +154,17 @@ like oversight.
 **Instruct the model in the prompt and trust it.** Rejected. The pricing eval
 exists because a model that is merely asked will sometimes not comply, and the
 failure here is a real price shown to a real buyer.
+
+## Amendment, 2026-12-01: the three price model
+
+[ADR 0008](0008-three-prices-per-piece.md) gave every lot an original, a
+selling and an optional discounted price per piece. For the two agents here:
+
+- The **bargaining bot** starts from the effective price (the offer while it
+  runs, otherwise the selling price). The floor and the step are unchanged:
+  brand policy rows, as a percentage of the original price, enforced in code.
+- The **markdown agent** now writes the discounted price only, never the
+  selling price, still clamped to the brand's step and markdown floor, and
+  only below the selling price.
+
+All four conditions of this decision still hold.
